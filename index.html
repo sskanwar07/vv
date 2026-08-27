@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson Builder v2.4</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --brand:#2B72D7;--brand-light:#E8F1FD;--brand-dark:#1A4A96;--accent:#60A5FA;
+  --success:#10B981;--danger:#EF4444;--surface:#FFFFFF;--panel:#F8FAFC;
+  --border:#E2E8F0;--muted:#94A3B8;--text:#1E293B;--text-light:#64748B;
+  --radius:10px;--radius-sm:6px;
+  --shadow:0 1px 3px rgba(0,0,0,.08),0 4px 12px rgba(0,0,0,.06);
+  --shadow-lg:0 4px 20px rgba(0,0,0,.12);
+}
+body{font-family:'Open Sans','Segoe UI',system-ui,sans-serif;background:#F1F5F9;color:var(--text);min-height:100vh;}
+#app{display:grid;grid-template-columns:260px 1fr 320px;grid-template-rows:52px 1fr;height:100vh;overflow:hidden;}
+#topbar{grid-column:1/-1;background:var(--brand-dark);display:flex;align-items:center;padding:0 18px;gap:8px;box-shadow:0 2px 8px rgba(0,0,0,.2);z-index:100;}
+#topbar h1{color:#fff;font-size:14px;font-weight:700;letter-spacing:-.2px;flex:1;}
+#topbar h1 span{color:var(--accent);font-weight:400;font-size:12px;opacity:.8;}
+#sidebar{background:var(--surface);border-right:1px solid var(--border);overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:4px;}
+#canvas{overflow-y:auto;padding:22px;display:flex;flex-direction:column;}
+#inspector{background:var(--surface);border-left:1px solid var(--border);overflow-y:auto;display:flex;flex-direction:column;}
+.tb-btn{padding:6px 13px;border:none;border-radius:var(--radius-sm);font-size:12px;font-weight:600;cursor:pointer;transition:.15s;white-space:nowrap;font-family:inherit;}
+.tb-btn.ghost{background:transparent;color:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.25);}
+.tb-btn.ghost:hover{background:rgba(255,255,255,.12);color:#fff;}
+.tb-btn.success{background:var(--success);color:#fff;}
+.tb-btn.success:hover{background:#059669;}
+.tb-sep{width:1px;height:22px;background:rgba(255,255,255,.2);margin:0 2px;}
+/* SIDEBAR */
+.sidebar-section{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:10px 4px 4px;}
+.palette-btn{display:flex;flex-direction:column;width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--panel);cursor:pointer;transition:.15s;text-align:left;font-family:inherit;gap:1px;}
+.palette-btn .pb-name{font-size:12px;font-weight:600;color:var(--text);}
+.palette-btn .pb-desc{font-size:10px;color:var(--muted);font-weight:400;}
+.palette-btn:hover{border-color:var(--brand);background:var(--brand-light);}
+.palette-btn:hover .pb-name,.palette-btn:hover .pb-desc{color:var(--brand);}
+.theme-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:4px 0 8px;}
+.theme-swatch{height:26px;border-radius:5px;cursor:pointer;border:2px solid transparent;transition:.15s;}
+.theme-swatch:hover{transform:scale(1.1);}
+.theme-swatch.active{border-color:var(--text);}
+hr.sep{border:none;border-top:1px solid var(--border);margin:6px 0;}
+/* CANVAS */
+#canvas-inner{display:flex;flex-direction:column;gap:10px;min-height:100%;position:relative;}
+.empty-state{text-align:center;padding:60px 20px;color:var(--muted);font-size:13px;line-height:1.7;}
+/* META CARD */
+#meta-card{background:linear-gradient(135deg,#1A4A96 0%,#2B72D7 100%);border-radius:var(--radius);padding:18px 22px;color:#fff;margin-bottom:4px;}
+#meta-card input,#meta-card select{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);border-radius:var(--radius-sm);color:#fff;padding:6px 10px;font-size:13px;width:100%;margin-top:4px;outline:none;font-family:inherit;}
+#meta-card input::placeholder{color:rgba(255,255,255,.5);}
+#meta-card input:focus,#meta-card select:focus{border-color:rgba(255,255,255,.7);background:rgba(255,255,255,.2);}
+#meta-card label{font-size:10px;font-weight:700;opacity:.7;text-transform:uppercase;letter-spacing:.06em;}
+#meta-card select option{color:#1E293B;background:#fff;}
+.meta-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px;}
+.meta-row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:10px;}
+/* BLOCK CARD */
+.block-card{background:var(--surface);border:2px solid var(--border);border-radius:var(--radius);overflow:hidden;cursor:pointer;transition:border-color .15s,box-shadow .15s;margin-bottom:2px;}
+.block-card:hover{border-color:#CBD5E1;box-shadow:var(--shadow);}
+.block-card.selected{border-color:var(--brand);box-shadow:0 0 0 3px rgba(37,99,235,.12);}
+.block-header{display:flex;align-items:center;gap:8px;padding:8px 11px;background:var(--panel);border-bottom:1px solid var(--border);}
+.block-header .btitle{flex:1;font-size:12px;font-weight:600;color:var(--text);}
+.block-type-tag{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);}
+.block-actions{display:flex;gap:2px;}
+.block-actions button{background:none;border:none;cursor:pointer;padding:3px 6px;border-radius:4px;font-size:11px;color:var(--muted);transition:.12s;font-weight:700;font-family:inherit;}
+.block-actions button:hover{background:var(--border);color:var(--text);}
+.block-actions .del-btn:hover{background:#FEE2E2;color:var(--danger);}
+.block-preview{padding:11px 13px;font-size:13px;min-height:42px;}
+/* STICKY NOTE IN BUILDER */
+.sticky-card{position:absolute;z-index:50;cursor:grab;user-select:none;}
+.sticky-card:active{cursor:grabbing;}
+.sticky-card-inner{border-radius:3px;padding:14px 16px;box-shadow:3px 3px 10px rgba(0,0,0,.18),0 1px 2px rgba(0,0,0,.1);min-width:180px;max-width:240px;font-family:'Open Sans',sans-serif;font-size:13px;line-height:1.6;position:relative;}
+.sticky-card-inner::after{content:'';position:absolute;bottom:-6px;right:10px;width:0;height:0;border-left:6px solid transparent;border-right:0;border-top:6px solid rgba(0,0,0,.12);}
+.sticky-label{font-size:10px;font-weight:700;opacity:.55;margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em;}
+.sticky-card-controls{display:flex;gap:4px;margin-top:8px;}
+.sticky-edit-btn{font-size:10px;background:rgba(0,0,0,.1);border:none;border-radius:3px;cursor:pointer;padding:3px 7px;font-family:inherit;font-weight:600;}
+.sticky-edit-btn:hover{background:rgba(0,0,0,.18);}
+/* INSPECTOR */
+.insp-header{padding:14px 16px 12px;border-bottom:1px solid var(--border);flex-shrink:0;}
+.insp-title{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;}
+.insp-body{padding:14px 16px;flex:1;overflow-y:auto;}
+.insp-footer{padding:12px 16px;border-top:1px solid var(--border);flex-shrink:0;}
+.done-btn{width:100%;padding:10px;background:var(--brand);color:#fff;border:none;border-radius:var(--radius-sm);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;transition:.15s;}
+.done-btn:hover{background:var(--brand-dark);}
+.insp-empty{text-align:center;padding:40px 14px;color:var(--muted);font-size:13px;line-height:1.7;}
+/* FIELDS */
+.field{margin-bottom:13px;}
+.field label{display:block;font-size:11px;font-weight:700;color:var(--text-light);margin-bottom:5px;text-transform:uppercase;letter-spacing:.04em;}
+.field input[type=text],.field input[type=number],.field textarea,.field select{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;color:var(--text);background:var(--panel);outline:none;transition:.15s;font-family:inherit;}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--brand);background:var(--surface);box-shadow:0 0 0 3px rgba(37,99,235,.1);}
+.field textarea{resize:vertical;min-height:80px;}
+.field-hint{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5;}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.field-section{font-size:10px;font-weight:700;color:var(--text-light);text-transform:uppercase;letter-spacing:.06em;border-top:1px solid var(--border);padding-top:12px;margin-bottom:10px;margin-top:4px;}
+/* IMAGE */
+.img-upload-area{border:2px dashed var(--border);border-radius:var(--radius-sm);padding:16px;text-align:center;cursor:pointer;transition:.15s;background:var(--panel);}
+.img-upload-area:hover{border-color:var(--brand);background:var(--brand-light);}
+.img-upload-area input[type=file]{display:none;}
+.img-upload-label{font-size:12px;color:var(--text-light);font-weight:600;display:block;cursor:pointer;}
+.img-upload-label span{color:var(--brand);text-decoration:underline;}
+.img-thumb{max-width:100%;max-height:90px;border-radius:5px;display:block;margin:8px auto 0;object-fit:contain;}
+.img-clear-btn{font-size:11px;color:var(--danger);background:none;border:none;cursor:pointer;margin-top:6px;font-weight:600;font-family:inherit;}
+/* RTE */
+.rte-toolbar{display:flex;flex-wrap:wrap;gap:3px;padding:6px 7px;background:var(--panel);border:1px solid var(--border);border-bottom:none;border-radius:var(--radius-sm) var(--radius-sm) 0 0;}
+.rte-btn{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:3px 8px;font-size:12px;cursor:pointer;color:var(--text);font-weight:600;transition:.12s;font-family:inherit;line-height:1.4;}
+.rte-btn:hover{background:var(--brand-light);border-color:var(--brand);color:var(--brand);}
+.rte-sep{width:1px;background:var(--border);margin:1px 3px;align-self:stretch;}
+.rte-size-select{padding:3px 6px;border:1px solid var(--border);border-radius:4px;font-size:12px;background:var(--surface);color:var(--text);cursor:pointer;font-family:inherit;outline:none;}
+#rte-editor{width:100%;min-height:140px;padding:10px;border:1px solid var(--border);border-radius:0 0 var(--radius-sm) var(--radius-sm);font-size:15px;line-height:1.8;background:var(--surface);outline:none;color:var(--text);font-family:'Open Sans',sans-serif;}
+#rte-editor:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(37,99,235,.1);}
+#rte-editor h1{font-size:24px;font-weight:700;line-height:1.3;margin-bottom:8px;}
+#rte-editor h2{font-size:20px;font-weight:700;line-height:1.35;margin-bottom:7px;}
+#rte-editor h3{font-size:17px;font-weight:700;line-height:1.4;margin-bottom:6px;}
+#rte-editor p{margin-bottom:8px;}
+#rte-editor ul,#rte-editor ol{padding-left:22px;margin-bottom:8px;}
+#rte-editor li{margin-bottom:4px;}
+/* QUIZ BUILDER */
+.quiz-option-row{display:flex;gap:6px;align-items:center;margin-bottom:6px;}
+.quiz-option-row input[type=text]{flex:1;}
+.quiz-option-row input[type=radio],.quiz-option-row input[type=checkbox]{width:15px;height:15px;margin:0;cursor:pointer;flex-shrink:0;}
+.quiz-option-row .rm-btn{background:none;border:none;cursor:pointer;color:var(--muted);font-size:15px;padding:0 3px;line-height:1;font-family:inherit;}
+.quiz-option-row .rm-btn:hover{color:var(--danger);}
+.add-opt-btn{font-size:12px;color:var(--brand);background:none;border:none;cursor:pointer;padding:4px 0;font-weight:700;font-family:inherit;}
+.add-opt-btn:hover{text-decoration:underline;}
+/* ACCORDION BUILDER */
+.acc-pair{border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px;margin-bottom:7px;background:var(--panel);}
+.acc-pair input,.acc-pair textarea{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:5px;font-size:13px;font-family:inherit;outline:none;background:var(--surface);resize:vertical;}
+.acc-pair input{margin-bottom:6px;}
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;}
+.modal-box{background:var(--surface);border-radius:14px;max-width:700px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:var(--shadow-lg);}
+.modal-header{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--border);}
+.modal-header h2{font-size:14px;font-weight:700;}
+.modal-header .close-btn{background:none;border:none;font-size:17px;cursor:pointer;color:var(--muted);padding:3px 7px;border-radius:5px;line-height:1;font-family:inherit;}
+.modal-header .close-btn:hover{background:var(--panel);color:var(--text);}
+.modal-body{overflow-y:auto;flex:1;}
+.modal-footer{padding:13px 22px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;}
+.btn{padding:8px 17px;border-radius:var(--radius-sm);font-size:13px;font-weight:600;cursor:pointer;border:none;transition:.15s;font-family:inherit;}
+.btn.secondary{background:var(--panel);border:1px solid var(--border);color:var(--text);}
+.btn.secondary:hover{background:var(--border);}
+.btn.primary{background:var(--brand);color:#fff;}
+.btn.primary:hover{background:var(--brand-dark);}
+#preview-frame{width:100%;height:100%;border:none;}
+/* COLOR SWATCHES for sticky */
+.color-swatches{display:flex;gap:8px;flex-wrap:wrap;padding:4px 0;}
+.color-swatch-opt{width:28px;height:28px;border-radius:4px;cursor:pointer;border:2px solid transparent;transition:.12s;}
+.color-swatch-opt:hover,.color-swatch-opt.selected{border-color:var(--text);}
+::-webkit-scrollbar{width:5px;}::-webkit-scrollbar-track{background:transparent;}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+</style>
+</head>
+<body>
+<div id="app">
+<header id="topbar">
+  <h1>Lesson Builder <span>v2.4</span></h1>
+  <div class="tb-sep"></div>
+  <button class="tb-btn ghost" onclick="showPreview()">Preview</button>
+  <button class="tb-btn ghost" onclick="saveProject()">Save Project</button>
+  <button class="tb-btn ghost" onclick="loadProjectTrigger()">Load Project</button>
+  <input type="file" id="load-file-input" accept=".json" style="display:none" onchange="loadProject(event)">
+  <div class="tb-sep"></div>
+  <button class="tb-btn success" onclick="exportSCORM()">Export SCORM Package (.zip)</button>
+</header>
+
+<aside id="sidebar">
+  <div class="sidebar-section">Content Blocks</div>
+  <button class="palette-btn" onclick="addBlock('text')"><span class="pb-name">Text / Rich Text</span><span class="pb-desc">Paragraphs, headings, lists</span></button>
+  <button class="palette-btn" onclick="addBlock('image')"><span class="pb-name">Image</span><span class="pb-desc">Upload or URL</span></button>
+  <button class="palette-btn" onclick="addBlock('video')"><span class="pb-name">Video — YouTube / Vimeo</span><span class="pb-desc">Embed by URL</span></button>
+  <button class="palette-btn" onclick="addBlock('kaltura')"><span class="pb-name">Video — Kaltura</span><span class="pb-desc">Paste iframe embed code</span></button>
+  <button class="palette-btn" onclick="addBlock('quiz')"><span class="pb-name">Quiz / Knowledge Check</span><span class="pb-desc">Interactive MCQ with feedback</span></button>
+  <button class="palette-btn" onclick="addBlock('accordion')"><span class="pb-name">Accordion Sections</span><span class="pb-desc">Expandable chapter sections</span></button>
+  <button class="palette-btn" onclick="addBlock('callout')"><span class="pb-name">Callout / Tip Box</span><span class="pb-desc">Key point, definition, warning</span></button>
+  <hr class="sep">
+  <div class="sidebar-section">Law-Specific Blocks</div>
+  <button class="palette-btn" onclick="addBlock('statute')"><span class="pb-name">Statute / Legal Text</span><span class="pb-desc">Primary source, copy-protected</span></button>
+  <button class="palette-btn" onclick="addBlock('annotation')"><span class="pb-name">Student Reflection</span><span class="pb-desc">Metacognitive writing space</span></button>
+  <button class="palette-btn" onclick="addBlock('caselaw')"><span class="pb-name">Case Law</span><span class="pb-desc">Citation with ratio decidendi</span></button>
+  <hr class="sep">
+  <div class="sidebar-section">Layout</div>
+  <button class="palette-btn" onclick="addBlock('divider')"><span class="pb-name">Section Divider</span><span class="pb-desc">Chapter break with label</span></button>
+  <button class="palette-btn" onclick="addBlock('progress')"><span class="pb-name">Progress Marker</span><span class="pb-desc">Visual progress bar</span></button>
+  <button class="palette-btn" onclick="addSticky()"><span class="pb-name">Professor Note</span><span class="pb-desc">Draggable sticky note</span></button>
+  <hr class="sep">
+  <div class="sidebar-section">Theme Color</div>
+  <div class="theme-grid" id="theme-grid"></div>
+  <hr class="sep">
+  <div style="font-size:11px;color:var(--muted);padding:4px 2px;line-height:1.6">Click a block to add it. Select a block on the canvas to edit its properties on the right.</div>
+</aside>
+
+<main id="canvas">
+  <div id="canvas-inner">
+    <div id="meta-card">
+      <label>Lesson Title</label>
+      <input id="lesson-title" type="text" placeholder="e.g. Contract Law — Offer and Acceptance" oninput="updateMeta()">
+      <div class="meta-row3">
+        <div><label>Course / Module</label><input id="lesson-course" type="text" placeholder="e.g. LAW 201" oninput="updateMeta()"></div>
+        <div><label>Chapter / Week</label><input id="lesson-chapter" type="text" placeholder="e.g. Chapter 3" oninput="updateMeta()"></div>
+        <div><label>Estimated Time</label><input id="lesson-time" type="text" placeholder="e.g. 20 minutes" oninput="updateMeta()"></div>
+      </div>
+      <div class="meta-row" style="margin-top:10px">
+        <div><label>Banner Background Color</label><input id="lesson-banner-color" type="color" value="#1A4A96" oninput="updateBannerColor(this.value)" style="height:34px;padding:2px;cursor:pointer;border-radius:5px;width:100%"></div>
+        <div><label>Banner Pattern</label>
+          <select id="lesson-banner-pattern" onchange="updateMeta()" style="background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);border-radius:6px;color:#fff;padding:6px 10px;font-size:13px;width:100%;outline:none;font-family:inherit;margin-top:4px">
+            <option value="none">None — solid color</option>
+            <option value="lines">Subtle diagonal lines</option>
+            <option value="grid">Fine grid</option>
+            <option value="dots">Dot pattern</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div id="blocks-container"></div>
+    <div id="stickies-container"></div>
+    <div id="empty-state" class="empty-state"><strong>Your lesson is empty.</strong><br>Click a block type in the left panel to get started.</div>
+  </div>
+</main>
+
+<aside id="inspector">
+  <div class="insp-header"><div class="insp-title">Block Properties</div></div>
+  <div class="insp-body" id="inspector-content"><div class="insp-empty">Select a block on the canvas to edit its settings here.</div></div>
+  <div class="insp-footer" id="inspector-footer" style="display:none">
+    <button class="done-btn" id="done-btn" onclick="doneEditing()">Done</button>
+  </div>
+</aside>
+</div>
+
+<div id="modal" class="modal-overlay" style="display:none">
+  <div class="modal-box" style="max-width:920px">
+    <div class="modal-header"><h2 id="modal-title">Preview</h2><button class="close-btn" onclick="closeModal()">✕</button></div>
+    <div class="modal-body" style="height:72vh"><iframe id="preview-frame"></iframe></div>
+    <div class="modal-footer">
+      <button class="btn secondary" onclick="closeModal()">Close</button>
+      <button class="btn primary" onclick="exportSCORM()">Download SCORM Package</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+//  THEMES  (WCAG AA compliant)
+// ══════════════════════════════════════════════
+const THEMES=[
+  {name:'Orange',brand:'#C45300',dark:'#7A3400',accent:'#F76900',light:'#FFF3EB'},
+  {name:'Navy',  brand:'#000E54',dark:'#000A3E',accent:'#4D6BF5',light:'#E8EAFF'},
+  {name:'Amber', brand:'#9A5200',dark:'#6B3A00',accent:'#FF8E00',light:'#FFF8E6'},
+  {name:'Blue',  brand:'#203299',dark:'#141F66',accent:'#4A6FE8',light:'#E8EDFF'},
+  {name:'Sky',   brand:'#2B72D7',dark:'#1A4A96',accent:'#60A5FA',light:'#E8F1FD'},
+];
+let activeTheme=4;
+
+function buildThemeGrid(){
+  const grid=document.getElementById('theme-grid');
+  grid.innerHTML='';
+  THEMES.forEach((t,i)=>{
+    const sw=document.createElement('div');
+    sw.className='theme-swatch'+(i===activeTheme?' active':'');
+    sw.title=t.name;
+    sw.style.background=`linear-gradient(135deg,${t.dark} 0%,${t.brand} 60%,${t.accent} 100%)`;
+    sw.onclick=()=>applyTheme(i);
+    grid.appendChild(sw);
+  });
+}
+
+function applyTheme(idx){
+  activeTheme=idx;
+  const t=THEMES[idx];
+  const r=document.documentElement;
+  r.style.setProperty('--brand',t.brand);
+  r.style.setProperty('--brand-dark',t.dark);
+  r.style.setProperty('--brand-light',t.light);
+  r.style.setProperty('--accent',t.accent);
+  updateBannerColor(document.getElementById('lesson-banner-color').value);
+  buildThemeGrid();
+  renderCanvas();
+}
+
+function updateBannerColor(hex){
+  document.getElementById('meta-card').style.background=hex;
+}
+
+function themeLight(idx){return THEMES[idx]?THEMES[idx].light:'#EFF6FF';}
+
+// ══════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════
+let blocks=[];
+let stickies=[];
+let selectedId=null;
+let selectedStickyId=null;
+let meta={title:'',course:'',chapter:'',time:'',bannerColor:'#1A4A96',bannerPattern:'none'};
+function uid(){return 'b'+Date.now()+Math.random().toString(36).slice(2,6);}
+
+// ══════════════════════════════════════════════
+//  STICKY NOTE COLORS
+// ══════════════════════════════════════════════
+const STICKY_COLORS=[
+  {name:'Yellow', bg:'#FEF08A', border:'#EAB308', text:'#3D2B00'},
+  {name:'Pink',   bg:'#FBCFE8', border:'#EC4899', text:'#4A0020'},
+  {name:'Blue',   bg:'#BAE6FD', border:'#0EA5E9', text:'#0C2340'},
+  {name:'Green',  bg:'#BBF7D0', border:'#22C55E', text:'#052E16'},
+  {name:'Orange', bg:'#FED7AA', border:'#F97316', text:'#431400'},
+];
+
+// ══════════════════════════════════════════════
+//  BLOCK DEFAULTS
+// ══════════════════════════════════════════════
+const BLOCK_DEFAULTS={
+  text:      {type:'text',      label:'Text / Rich Text',       data:{heading:'',body:'<p>Enter your lesson content here.</p>',textStyle:'normal',fontSize:'15'}},
+  image:     {type:'image',     label:'Image',                  data:{src:'',alt:'',caption:'',align:'center',maxWidth:'100'}},
+  video:     {type:'video',     label:'Video Embed',            data:{url:'',title:'',srTitle:''}},
+  kaltura:   {type:'kaltura',   label:'Kaltura Video',          data:{embedCode:'',title:'',srTitle:''}},
+  quiz:      {type:'quiz',      label:'Quiz / Knowledge Check', data:{question:'What is the correct answer?',questionType:'single',options:[{id:'o1',text:'Option A',correct:true},{id:'o2',text:'Option B',correct:false},{id:'o3',text:'Option C',correct:false}],feedback_correct:'Correct! Well done.',feedback_incorrect:'Not quite — review the material and try again.',explanation:''}},
+  accordion: {type:'accordion', label:'Accordion Sections',     data:{intro:'',items:[{id:'a1',title:'Section 1',body:'Content for section 1...'},{id:'a2',title:'Section 2',body:'Content for section 2...'}]}},
+  callout:   {type:'callout',   label:'Callout / Tip Box',      data:{title:'Key Point',body:'Enter your callout message here.',style:'info'}},
+  statute:   {type:'statute',   label:'Statute / Legal Text',   data:{sectionLabel:'',body:'Enter the statutory text here.',source:'e.g. Contracts Act 1950, s.2(h)'}},
+  annotation:{type:'annotation',label:'Student Reflection',     data:{prompt:'What observations can you make from the text above?',placeholder:'Write your thoughts here…'}},
+  caselaw:   {type:'caselaw',   label:'Case Law',               data:{caseName:'',citation:'',court:'',year:'',facts:'',ratio:'',relevance:''}},
+  divider:   {type:'divider',   label:'Section Divider',        data:{label:'',style:'line'}},
+  progress:  {type:'progress',  label:'Progress Marker',        data:{label:'Section Complete',percent:25,color:'#2563EB'}},
+};
+
+// ══════════════════════════════════════════════
+//  BLOCK MANAGEMENT
+// ══════════════════════════════════════════════
+function addBlock(type){
+  const def=JSON.parse(JSON.stringify(BLOCK_DEFAULTS[type]));
+  def.id=uid();
+  if(type==='quiz')def.data.options.forEach(o=>o.id=uid());
+  if(type==='accordion')def.data.items.forEach(i=>i.id=uid());
+  blocks.push(def);
+  renderCanvas();
+  selectBlock(def.id);
+}
+function removeBlock(id,e){e&&e.stopPropagation();blocks=blocks.filter(b=>b.id!==id);if(selectedId===id){selectedId=null;renderInspector();}renderCanvas();}
+function moveBlock(id,dir,e){e&&e.stopPropagation();const idx=blocks.findIndex(b=>b.id===id);if(dir===-1&&idx===0)return;if(dir===1&&idx===blocks.length-1)return;const tmp=blocks[idx];blocks[idx]=blocks[idx+dir];blocks[idx+dir]=tmp;renderCanvas();}
+function duplicateBlock(id,e){e&&e.stopPropagation();const src=blocks.find(b=>b.id===id);if(!src)return;const clone=JSON.parse(JSON.stringify(src));clone.id=uid();blocks.splice(blocks.findIndex(b=>b.id===id)+1,0,clone);renderCanvas();selectBlock(clone.id);}
+function selectBlock(id){selectedId=id;selectedStickyId=null;document.querySelectorAll('.block-card').forEach(el=>el.classList.toggle('selected',el.dataset.id===id));renderInspector();}
+
+function updateMeta(){
+  meta.title=document.getElementById('lesson-title').value;
+  meta.course=document.getElementById('lesson-course').value;
+  meta.chapter=document.getElementById('lesson-chapter').value;
+  meta.time=document.getElementById('lesson-time').value;
+  meta.bannerColor=document.getElementById('lesson-banner-color').value;
+  meta.bannerPattern=document.getElementById('lesson-banner-pattern').value;
+}
+
+// ══════════════════════════════════════════════
+//  STICKY NOTES
+// ══════════════════════════════════════════════
+function addSticky(){
+  const s={
+    id:uid(),
+    text:'Note from the professor…',
+    colorIdx:0,
+    x:60,
+    y: 80 + stickies.length * 30
+  };
+  stickies.push(s);
+  renderStickies();
+  selectSticky(s.id);
+}
+
+function removeSticky(id,e){
+  e&&e.stopPropagation();
+  stickies=stickies.filter(s=>s.id!==id);
+  if(selectedStickyId===id){selectedStickyId=null;renderInspector();}
+  renderStickies();
+}
+
+function selectSticky(id){
+  selectedStickyId=id;
+  selectedId=null;
+  document.querySelectorAll('.block-card').forEach(el=>el.classList.remove('selected'));
+  renderInspector();
+}
+
+function renderStickies(){
+  const container=document.getElementById('stickies-container');
+  // Position container so stickies can overlap canvas absolutely
+  document.getElementById('canvas-inner').style.position='relative';
+  container.innerHTML='';
+  stickies.forEach(s=>{
+    const col=STICKY_COLORS[s.colorIdx]||STICKY_COLORS[0];
+    const el=document.createElement('div');
+    el.className='sticky-card';
+    el.dataset.id=s.id;
+    el.style.cssText=`left:${s.x}px;top:${s.y}px;`;
+    el.innerHTML=`
+      <div class="sticky-card-inner" style="background:${col.bg};border-top:4px solid ${col.border};color:${col.text}">
+        <div class="sticky-label" style="color:${col.text}">Professor Note</div>
+        <div style="white-space:pre-wrap">${escHtml(s.text)}</div>
+        <div class="sticky-card-controls">
+          <button class="sticky-edit-btn" style="color:${col.text}" onclick="selectSticky('${s.id}');event.stopPropagation()">Edit</button>
+          <button class="sticky-edit-btn" style="color:${col.text}" onclick="removeSticky('${s.id}',event)">Remove</button>
+        </div>
+      </div>`;
+    // Drag logic
+    let dragging=false,ox=0,oy=0;
+    el.addEventListener('mousedown',function(e){
+      if(e.target.tagName==='BUTTON')return;
+      dragging=true;
+      ox=e.clientX-s.x;oy=e.clientY-s.y;
+      e.preventDefault();
+    });
+    document.addEventListener('mousemove',function(e){
+      if(!dragging)return;
+      s.x=e.clientX-ox;s.y=e.clientY-oy;
+      el.style.left=s.x+'px';el.style.top=s.y+'px';
+    });
+    document.addEventListener('mouseup',function(){dragging=false;});
+    container.appendChild(el);
+  });
+}
+
+function buildStickyInspector(s){
+  const col=STICKY_COLORS[s.colorIdx]||STICKY_COLORS[0];
+  const swatches=STICKY_COLORS.map((c,i)=>
+    `<div class="color-swatch-opt${i===s.colorIdx?' selected':''}" title="${c.name}"
+      style="background:${c.bg};border-color:${i===s.colorIdx?c.border:'transparent'};border-top:3px solid ${c.border}"
+      onclick="updateStickyColor('${s.id}',${i})"></div>`).join('');
+  return `
+    <div class="field"><label>Note Text</label>
+      <textarea rows="6" oninput="updateStickyText('${s.id}',this.value)">${escHtml(s.text)}</textarea>
+      <div class="field-hint">This is your professor note — visible to students in the exported lesson.</div></div>
+    <div class="field"><label>Color</label>
+      <div class="color-swatches">${swatches}</div></div>
+    <div class="field"><label>Position</label>
+      <div class="field-row">
+        <div><label>Left (px)</label><input type="number" value="${s.x}" oninput="updateStickyPos('${s.id}','x',+this.value)"></div>
+        <div><label>Top (px)</label><input type="number" value="${s.y}" oninput="updateStickyPos('${s.id}','y',+this.value)"></div>
+      </div>
+      <div class="field-hint">Or drag the note directly on the canvas.</div></div>`;
+}
+
+function updateStickyText(id,val){const s=stickies.find(x=>x.id===id);if(s){s.text=val;renderStickies();}}
+function updateStickyColor(id,idx){const s=stickies.find(x=>x.id===id);if(s){s.colorIdx=idx;renderStickies();renderInspector();}}
+function updateStickyPos(id,axis,val){const s=stickies.find(x=>x.id===id);if(s){s[axis]=val;renderStickies();}}
+
+// ══════════════════════════════════════════════
+//  DONE BUTTON
+// ══════════════════════════════════════════════
+function doneEditing(){
+  const editor=document.getElementById('rte-editor');
+  if(editor&&selectedId){const b=blocks.find(x=>x.id===selectedId);if(b&&b.type==='text')b.data.body=editor.innerHTML;}
+  renderCanvas();
+  const card=document.querySelector('.block-card.selected');
+  if(card){card.style.borderColor='var(--success)';setTimeout(()=>{card.style.borderColor='';},700);}
+  const btn=document.getElementById('done-btn');
+  btn.textContent='Saved ✓';btn.style.background='var(--success)';
+  setTimeout(()=>{btn.textContent='Done';btn.style.background='';},1400);
+  if(card)card.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+// ══════════════════════════════════════════════
+//  CANVAS RENDER
+// ══════════════════════════════════════════════
+function renderCanvas(){
+  const container=document.getElementById('blocks-container');
+  const empty=document.getElementById('empty-state');
+  empty.style.display=blocks.length?'none':'block';
+  container.innerHTML='';
+  blocks.forEach((b,idx)=>{
+    const card=document.createElement('div');
+    card.className='block-card'+(b.id===selectedId?' selected':'');
+    card.dataset.id=b.id;
+    card.onclick=()=>selectBlock(b.id);
+    card.innerHTML=`
+      <div class="block-header">
+        <span class="btitle">${b.label}</span>
+        <span class="block-type-tag">${b.type}</span>
+        <div class="block-actions">
+          ${idx>0?`<button title="Move up" onclick="moveBlock('${b.id}',-1,event)">↑</button>`:''}
+          ${idx<blocks.length-1?`<button title="Move down" onclick="moveBlock('${b.id}',1,event)">↓</button>`:''}
+          <button title="Duplicate" onclick="duplicateBlock('${b.id}',event)">Copy</button>
+          <button class="del-btn" title="Delete" onclick="removeBlock('${b.id}',event)">🗑</button>
+        </div>
+      </div>
+      <div class="block-preview">${previewHTML(b)}</div>`;
+    container.appendChild(card);
+  });
+  renderStickies();
+}
+
+function previewHTML(b){
+  const d=b.data;
+  switch(b.type){
+    case 'text':return `${d.heading?`<strong style="font-size:12px;display:block;margin-bottom:3px;color:var(--brand)">${escHtml(d.heading)}</strong>`:''}<span style="font-size:12px;color:var(--text-light)">${escHtml(stripTags(d.body)).slice(0,130)}${stripTags(d.body).length>130?'…':''}</span>`;
+    case 'image':return d.src?`<div style="text-align:${d.align}"><img src="${escHtml(d.src)}" style="max-width:160px;max-height:64px;border-radius:4px;object-fit:cover"></div>`:`<div style="background:var(--panel);border:2px dashed var(--border);border-radius:5px;padding:12px;text-align:center;color:var(--muted);font-size:12px">No image yet</div>`;
+    case 'video':return `<span style="font-size:12px;color:var(--text-light)">${escHtml(d.title||'Video embed')} <em style="font-size:11px;color:var(--muted)">${d.url?'(URL set)':'(no URL yet)'}</em></span>`;
+    case 'kaltura':return `<span style="font-size:12px;color:var(--text-light)">${escHtml(d.title||'Kaltura Video')} <em style="font-size:11px;color:var(--muted)">${d.embedCode?'(embed set)':'(no embed yet)'}</em></span>`;
+    case 'quiz':return `<div style="font-size:12px"><strong>Q:</strong> ${escHtml(d.question).slice(0,80)}</div><div style="font-size:11px;color:var(--muted);margin-top:3px">${d.options.length} options · ${d.questionType==='multi'?'Multiple correct':'Single answer'}</div>`;
+    case 'accordion':return `<span style="font-size:12px;color:var(--text-light)">${d.items.length} section${d.items.length!==1?'s':''}: ${d.items.map(i=>escHtml(i.title)).join(', ').slice(0,80)}</span>`;
+    case 'callout':return `<div style="background:var(--brand-light);border-left:3px solid var(--brand);border-radius:4px;padding:8px 10px;font-size:12px"><strong style="color:var(--brand)">${escHtml(d.title)}</strong><br><span style="color:var(--text-light)">${escHtml(stripTags(d.body)).slice(0,80)}</span></div>`;
+    case 'statute':return `<div style="background:#FEFCF3;border-left:4px solid #5C4A1E;padding:10px 12px;font-size:12px;border-radius:4px">${d.sectionLabel?`<div style="font-size:10px;font-weight:700;color:#5C4A1E;margin-bottom:4px">${escHtml(d.sectionLabel)}</div>`:''}<span style="color:var(--text-light);font-style:italic">${escHtml(d.body).slice(0,100)}…</span>${d.source?`<div style="font-size:10px;color:#94A3B8;margin-top:4px;font-style:italic">${escHtml(d.source)}</div>`:''}</div>`;
+    case 'annotation':return `<div style="background:#FFFDE7;border:1px solid #F0E68C;border-radius:5px;padding:8px 10px;font-size:12px"><strong style="color:#7C6A00">Student Reflection</strong><br><span style="color:var(--text-light)">${escHtml(d.prompt).slice(0,80)}</span></div>`;
+    case 'caselaw':return `<div style="background:#FFFBF0;border-left:4px solid #B8860B;padding:10px 12px;font-size:12px;border-radius:4px"><strong>${escHtml(d.caseName||'Case Name')}</strong>${d.citation?` <span style="color:var(--muted)">[${escHtml(d.citation)}]</span>`:''}<br><span style="font-size:11px;color:var(--muted)">${d.court||''}${d.year?' · '+d.year:''}</span></div>`;
+    case 'progress':return `<div style="font-size:12px;margin-bottom:4px">${escHtml(d.label)} — <strong>${d.percent}%</strong></div><div style="height:7px;background:var(--border);border-radius:4px"><div style="height:7px;width:${d.percent}%;background:${d.color};border-radius:4px"></div></div>`;
+    case 'divider':return `<div style="text-align:center;color:var(--muted);font-size:12px">— ${d.label||'Section Divider'} —</div>`;
+    default:return '';
+  }
+}
+
+// ══════════════════════════════════════════════
+//  INSPECTOR
+// ══════════════════════════════════════════════
+function renderInspector(){
+  const content=document.getElementById('inspector-content');
+  const footer=document.getElementById('inspector-footer');
+  if(selectedStickyId){
+    const s=stickies.find(x=>x.id===selectedStickyId);
+    if(s){content.innerHTML=buildStickyInspector(s);footer.style.display='block';return;}
+  }
+  if(!selectedId){content.innerHTML='<div class="insp-empty">Select a block on the canvas to edit its settings here.</div>';footer.style.display='none';return;}
+  const b=blocks.find(x=>x.id===selectedId);if(!b)return;
+  content.innerHTML=buildInspectorFor(b);
+  footer.style.display='block';
+  if(b.type==='text')initRTE(b);
+}
+
+function buildInspectorFor(b){
+  const d=b.data;
+  switch(b.type){
+    case 'text':return buildTextInspector(b);
+    case 'image':return buildImageInspector(b);
+    case 'video':return `
+      <div class="field"><label>Video URL</label>
+        <input type="text" value="${escAttr(d.url)}" oninput="updateData('${b.id}','url',this.value)" placeholder="https://youtube.com/watch?v=… or vimeo.com/…">
+        <div class="field-hint">Paste a YouTube or Vimeo URL — the embed is generated automatically.</div></div>
+      <div class="field"><label>Label / Instruction</label>
+        <input type="text" value="${escAttr(d.title)}" oninput="updateData('${b.id}','title',this.value)" placeholder="e.g. Watch this lecture before proceeding.">
+        <div class="field-hint">Shown visually above the video for all students.</div></div>
+      <div class="field"><label>Screen Reader Title</label>
+        <input type="text" value="${escAttr(d.srTitle||'')}" oninput="updateData('${b.id}','srTitle',this.value)" placeholder="e.g. Video lecture: Offers Under UCC Article 2 — Week 3">
+        <div class="field-hint">This is what a screen reader announces when a student tabs to the video. Write a clear descriptive title for the video itself — not an instruction. If left blank, the Label above is used as a fallback.</div></div>`;
+    case 'kaltura':return `
+      <div class="field"><label>Kaltura Embed Code</label>
+        <textarea oninput="updateData('${b.id}','embedCode',this.value)" rows="5" placeholder="Paste the full &lt;iframe&gt; embed code from Kaltura here…">${escHtml(d.embedCode)}</textarea>
+        <div class="field-hint">Paste the embed code as-is from Kaltura — no changes needed. The builder handles sizing automatically.</div></div>
+      <div class="field"><label>Label / Instruction</label>
+        <input type="text" value="${escAttr(d.title)}" oninput="updateData('${b.id}','title',this.value)" placeholder="e.g. Watch this lecture before proceeding.">
+        <div class="field-hint">Shown visually above the video for all students.</div></div>
+      <div class="field"><label>Screen Reader Title</label>
+        <input type="text" value="${escAttr(d.srTitle||'')}" oninput="updateData('${b.id}','srTitle',this.value)" placeholder="e.g. Video lecture: Offers Under UCC Article 2 — Week 3">
+        <div class="field-hint">This is what a screen reader announces when a student tabs to the video. Write a clear descriptive title for the video itself — not an instruction. If left blank, the Label above is used as a fallback.</div></div>`;
+    case 'quiz':return buildQuizInspector(b);
+    case 'accordion':return buildAccordionInspector(b);
+    case 'callout':return `<div class="field"><label>Title</label><input type="text" value="${escAttr(d.title)}" oninput="updateData('${b.id}','title',this.value)" placeholder="Key Point"></div><div class="field"><label>Body</label><textarea oninput="updateData('${b.id}','body',this.value)" rows="5">${escHtml(d.body)}</textarea></div><div class="field"><label>Variant Label</label><select onchange="updateData('${b.id}','style',this.value)"><option value="info" ${d.style==='info'?'selected':''}>Key Point</option><option value="warn" ${d.style==='warn'?'selected':''}>Important</option><option value="success" ${d.style==='success'?'selected':''}>Summary</option><option value="danger" ${d.style==='danger'?'selected':''}>Warning</option><option value="definition" ${d.style==='definition'?'selected':''}>Definition</option><option value="caselaw" ${d.style==='caselaw'?'selected':''}>Note</option></select><div class="field-hint">All variants use your theme colour. This label appears in the exported lesson.</div></div>`;
+    case 'statute':return `<div class="field"><label>Section Label (optional)</label><input type="text" value="${escAttr(d.sectionLabel)}" oninput="updateData('${b.id}','sectionLabel',this.value)" placeholder="e.g. Section 2(h) — Definition of Proposal"></div><div class="field"><label>Statutory Text</label><textarea oninput="updateData('${b.id}','body',this.value)" rows="8" style="font-family:Georgia,serif;line-height:1.8">${escHtml(d.body)}</textarea><div class="field-hint">Text is copy-protected in the exported lesson.</div></div><div class="field"><label>Source Citation</label><input type="text" value="${escAttr(d.source)}" oninput="updateData('${b.id}','source',this.value)" placeholder="e.g. Contracts Act 1950, s.2(h)"></div>`;
+    case 'annotation':return `<div class="field"><label>Reflection Prompt</label><textarea oninput="updateData('${b.id}','prompt',this.value)" rows="4">${escHtml(d.prompt)}</textarea></div><div class="field"><label>Placeholder Text</label><input type="text" value="${escAttr(d.placeholder)}" oninput="updateData('${b.id}','placeholder',this.value)" placeholder="Write your thoughts here…"></div>`;
+    case 'caselaw':return `<div class="field"><label>Case Name</label><input type="text" value="${escAttr(d.caseName)}" oninput="updateData('${b.id}','caseName',this.value)" placeholder="e.g. Carlill v Carbolic Smoke Ball Co"></div><div class="field-row"><div class="field"><label>Citation</label><input type="text" value="${escAttr(d.citation)}" oninput="updateData('${b.id}','citation',this.value)" placeholder="[1893] 1 QB 256"></div><div class="field"><label>Year</label><input type="text" value="${escAttr(d.year)}" oninput="updateData('${b.id}','year',this.value)"></div></div><div class="field"><label>Court</label><input type="text" value="${escAttr(d.court)}" oninput="updateData('${b.id}','court',this.value)" placeholder="e.g. Court of Appeal"></div><div class="field"><label>Key Facts</label><textarea oninput="updateData('${b.id}','facts',this.value)" rows="4">${escHtml(d.facts)}</textarea></div><div class="field"><label>Ratio Decidendi</label><textarea oninput="updateData('${b.id}','ratio',this.value)" rows="4">${escHtml(d.ratio)}</textarea><div class="field-hint">The binding legal principle established by this case.</div></div><div class="field"><label>Relevance to This Lesson</label><textarea oninput="updateData('${b.id}','relevance',this.value)" rows="3">${escHtml(d.relevance)}</textarea></div>`;
+    case 'divider':return `<div class="field"><label>Label (optional)</label><input type="text" value="${escAttr(d.label)}" oninput="updateData('${b.id}','label',this.value)" placeholder="e.g. Part Two — Formation of Contract"></div><div class="field"><label>Style</label><select onchange="updateData('${b.id}','style',this.value)"><option value="line" ${d.style==='line'?'selected':''}>Simple Line</option><option value="thick" ${d.style==='thick'?'selected':''}>Thick Rule</option><option value="dots" ${d.style==='dots'?'selected':''}>Dotted</option></select></div>`;
+    case 'progress':return `<div class="field"><label>Label</label><input type="text" value="${escAttr(d.label)}" oninput="updateData('${b.id}','label',this.value)"></div><div class="field"><label>Percentage (0–100)</label><input type="number" min="0" max="100" value="${d.percent}" oninput="updateData('${b.id}','percent',+this.value)"></div><div class="field"><label>Bar Color</label><input type="color" value="${d.color}" oninput="updateData('${b.id}','color',this.value)" style="width:52px;height:32px;padding:2px;cursor:pointer;border-radius:5px;border:1px solid var(--border)"></div>`;
+    default:return '<div class="insp-empty">No properties for this block type.</div>';
+  }
+}
+
+// TEXT
+function buildTextInspector(b){
+  const d=b.data;
+  return `<div class="field"><label>Heading (optional)</label><input type="text" value="${escAttr(d.heading)}" oninput="updateData('${b.id}','heading',this.value)" placeholder="Chapter section heading…"></div>
+    <div class="field-row"><div class="field"><label>Block Style</label><select onchange="updateData('${b.id}','textStyle',this.value)"><option value="normal" ${d.textStyle==='normal'?'selected':''}>Normal / Paragraph</option><option value="intro" ${d.textStyle==='intro'?'selected':''}>Chapter Intro</option><option value="highlight" ${d.textStyle==='highlight'?'selected':''}>Highlighted</option></select></div><div class="field"><label>Font Size (px)</label><input type="number" min="10" max="36" value="${d.fontSize||15}" oninput="updateData('${b.id}','fontSize',this.value);refreshRTEStyle('${b.id}')"></div></div>
+    <div class="field"><label>Body Content</label>
+      <div class="rte-toolbar">
+        <select class="rte-size-select" onchange="rteBlock('${b.id}');rteFormat('formatBlock',this.value);this.value=''" title="Text type"><option value="">Text type…</option><option value="p">Paragraph</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option></select>
+        <div class="rte-sep"></div>
+        <button class="rte-btn" onmousedown="event.preventDefault();rteBlock('${b.id}');rteFormat('bold')"><b>B</b></button>
+        <button class="rte-btn" onmousedown="event.preventDefault();rteBlock('${b.id}');rteFormat('italic')"><i>I</i></button>
+        <button class="rte-btn" onmousedown="event.preventDefault();rteBlock('${b.id}');rteFormat('underline')"><u>U</u></button>
+        <div class="rte-sep"></div>
+        <button class="rte-btn" onmousedown="event.preventDefault();rteBlock('${b.id}');rteFormat('insertUnorderedList')">Bullets</button>
+        <button class="rte-btn" onmousedown="event.preventDefault();rteBlock('${b.id}');rteFormat('insertOrderedList')">Numbers</button>
+        <div class="rte-sep"></div>
+        <button class="rte-btn" onmousedown="event.preventDefault();rteBlock('${b.id}');rteFormat('removeFormat')">Clear</button>
+      </div>
+      <div id="rte-editor" contenteditable="true" style="font-size:${d.fontSize||15}px" oninput="liveRTESync('${b.id}')" onblur="liveRTESync('${b.id}')"></div>
+    </div>`;
+}
+let rteBlockId=null;
+function initRTE(b){rteBlockId=b.id;const ed=document.getElementById('rte-editor');if(ed)ed.innerHTML=b.data.body||'';}
+function rteBlock(id){rteBlockId=id;}
+function refreshRTEStyle(id){const b=blocks.find(x=>x.id===id);const ed=document.getElementById('rte-editor');if(b&&ed)ed.style.fontSize=(b.data.fontSize||15)+'px';}
+function rteFormat(cmd,val){const ed=document.getElementById('rte-editor');if(ed){ed.focus();document.execCommand(cmd,false,val||null);if(rteBlockId){const b=blocks.find(x=>x.id===rteBlockId);if(b){b.data.body=ed.innerHTML;renderCanvas();}}}}
+function liveRTESync(id){const ed=document.getElementById('rte-editor');if(!ed)return;const b=blocks.find(x=>x.id===id);if(b)b.data.body=ed.innerHTML;}
+
+// IMAGE
+function buildImageInspector(b){
+  const d=b.data;
+  const thumb=d.src?`<img class="img-thumb" src="${escAttr(d.src)}" alt="preview"><button class="img-clear-btn" onclick="clearImage('${b.id}')">Remove image</button>`:'';
+  return `<div class="field"><label>Image</label><div class="img-upload-area" onclick="document.getElementById('img-${b.id}').click()"><input type="file" id="img-${b.id}" accept="image/*" onchange="handleImageUpload('${b.id}',this)"><label class="img-upload-label" style="cursor:pointer"><span>Click to upload</span> from your computer</label>${thumb}</div><input type="text" value="${escAttr(d.src.startsWith('data:')?'':d.src)}" oninput="updateData('${b.id}','src',this.value)" placeholder="https://…" style="margin-top:6px"></div><div class="field"><label>Alt Text</label><input type="text" value="${escAttr(d.alt)}" oninput="updateData('${b.id}','alt',this.value)"></div><div class="field"><label>Caption (optional)</label><input type="text" value="${escAttr(d.caption)}" oninput="updateData('${b.id}','caption',this.value)"></div><div class="field-row"><div class="field"><label>Alignment</label><select onchange="updateData('${b.id}','align',this.value)"><option value="left" ${d.align==='left'?'selected':''}>Left</option><option value="center" ${d.align==='center'?'selected':''}>Center</option><option value="right" ${d.align==='right'?'selected':''}>Right</option></select></div><div class="field"><label>Max Width (%)</label><input type="number" min="10" max="100" value="${d.maxWidth}" oninput="updateData('${b.id}','maxWidth',this.value)"></div></div>`;
+}
+function handleImageUpload(id,input){const file=input.files[0];if(!file)return;const reader=new FileReader();reader.onload=e=>{const b=blocks.find(x=>x.id===id);if(b){b.data.src=e.target.result;renderCanvas();renderInspector();}};reader.readAsDataURL(file);}
+function clearImage(id){const b=blocks.find(x=>x.id===id);if(b){b.data.src='';renderCanvas();renderInspector();}}
+
+// QUIZ
+function buildQuizInspector(b){
+  const d=b.data;
+  const optRows=d.options.map((o,i)=>`<div class="quiz-option-row"><input type="${d.questionType==='multi'?'checkbox':'radio'}" name="c_${b.id}" ${o.correct?'checked':''} onchange="toggleCorrect('${b.id}','${o.id}',${d.questionType==='multi'})"><input type="text" value="${escAttr(o.text)}" oninput="updateOption('${b.id}','${o.id}','text',this.value)" placeholder="Option ${i+1}"><button class="rm-btn" onclick="removeOption('${b.id}','${o.id}')">×</button></div>`).join('');
+  return `<div class="field"><label>Question</label><textarea oninput="updateData('${b.id}','question',this.value)" rows="3">${escHtml(d.question)}</textarea></div><div class="field"><label>Question Type</label><select onchange="updateData('${b.id}','questionType',this.value);renderInspector()"><option value="single" ${d.questionType==='single'?'selected':''}>Single Answer</option><option value="multi" ${d.questionType==='multi'?'selected':''}>Multiple Correct</option></select></div><div class="field"><label>Answer Options</label>${optRows}<button class="add-opt-btn" onclick="addOption('${b.id}')">+ Add option</button></div><div class="field"><label>Correct Feedback</label><input type="text" value="${escAttr(d.feedback_correct)}" oninput="updateData('${b.id}','feedback_correct',this.value)"></div><div class="field"><label>Incorrect Feedback</label><input type="text" value="${escAttr(d.feedback_incorrect)}" oninput="updateData('${b.id}','feedback_incorrect',this.value)"></div><div class="field"><label>Explanation (shows after answering)</label><textarea oninput="updateData('${b.id}','explanation',this.value)" rows="3" placeholder="Optional: explain why the correct answer is right…">${escHtml(d.explanation||'')}</textarea></div>`;
+}
+function toggleCorrect(id,oid,multi){const b=blocks.find(x=>x.id===id);if(!b)return;if(!multi)b.data.options.forEach(o=>o.correct=o.id===oid);else{const o=b.data.options.find(x=>x.id===oid);if(o)o.correct=!o.correct;}renderCanvas();}
+function updateOption(id,oid,key,val){const b=blocks.find(x=>x.id===id),o=b&&b.data.options.find(x=>x.id===oid);if(o){o[key]=val;renderCanvas();}}
+function removeOption(id,oid){const b=blocks.find(x=>x.id===id);if(b&&b.data.options.length>1){b.data.options=b.data.options.filter(x=>x.id!==oid);renderInspector();renderCanvas();}}
+function addOption(id){const b=blocks.find(x=>x.id===id);if(b){b.data.options.push({id:uid(),text:'New option',correct:false});renderInspector();renderCanvas();}}
+
+// ACCORDION
+function buildAccordionInspector(b){
+  const d=b.data;
+  const pairs=d.items.map((item,i)=>`<div class="acc-pair"><div style="display:flex;align-items:center;margin-bottom:7px"><span style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase">Section ${i+1}</span><button onclick="removeAccItem('${b.id}','${item.id}')" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--muted);font-size:11px;font-weight:700;font-family:inherit">Remove</button></div><input type="text" value="${escAttr(item.title)}" oninput="updateAccItem('${b.id}','${item.id}','title',this.value)" placeholder="Section title…"><textarea oninput="updateAccItem('${b.id}','${item.id}','body',this.value)" rows="3">${escHtml(item.body)}</textarea></div>`).join('');
+  return `<div class="field"><label>Intro Text (optional)</label><input type="text" value="${escAttr(d.intro)}" oninput="updateData('${b.id}','intro',this.value)"></div><div class="field"><label>Sections</label>${pairs}<button class="add-opt-btn" onclick="addAccItem('${b.id}')">+ Add section</button></div>`;
+}
+function updateAccItem(id,iid,key,val){const b=blocks.find(x=>x.id===id),item=b&&b.data.items.find(x=>x.id===iid);if(item){item[key]=val;renderCanvas();}}
+function removeAccItem(id,iid){const b=blocks.find(x=>x.id===id);if(b&&b.data.items.length>1){b.data.items=b.data.items.filter(x=>x.id!==iid);renderInspector();renderCanvas();}}
+function addAccItem(id){const b=blocks.find(x=>x.id===id);if(b){b.data.items.push({id:uid(),title:'New Section',body:'Section content…'});renderInspector();renderCanvas();}}
+
+function updateData(id,key,val){const b=blocks.find(x=>x.id===id);if(b){b.data[key]=val;renderCanvas();}}
+
+// ══════════════════════════════════════════════
+//  SAVE / LOAD
+// ══════════════════════════════════════════════
+function saveProject(){
+  updateMeta();
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({meta,blocks,stickies,activeTheme},null,2)],{type:'application/json'}));
+  a.download=(meta.title||'lesson').replace(/\s+/g,'-').toLowerCase()+'-project.json';
+  a.click();
+}
+function loadProjectTrigger(){document.getElementById('load-file-input').click();}
+function loadProject(event){
+  const file=event.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const p=JSON.parse(e.target.result);
+      blocks=p.blocks||[];stickies=p.stickies||[];meta=p.meta||{};
+      document.getElementById('lesson-title').value=meta.title||'';
+      document.getElementById('lesson-course').value=meta.course||'';
+      document.getElementById('lesson-chapter').value=meta.chapter||'';
+      document.getElementById('lesson-time').value=meta.time||'';
+      if(meta.bannerColor){document.getElementById('lesson-banner-color').value=meta.bannerColor;updateBannerColor(meta.bannerColor);}
+      if(meta.bannerPattern)document.getElementById('lesson-banner-pattern').value=meta.bannerPattern;
+      if(p.activeTheme!==undefined)applyTheme(p.activeTheme);
+      selectedId=null;selectedStickyId=null;renderCanvas();renderInspector();
+      alert('Project loaded successfully.');
+    }catch{alert('Could not load — invalid project file.');}
+  };
+  reader.readAsText(file);event.target.value='';
+}
+
+// ══════════════════════════════════════════════
+//  PREVIEW & EXPORT
+// ══════════════════════════════════════════════
+function showPreview(){
+  updateMeta();
+  document.getElementById('preview-frame').srcdoc=buildOutputHTML();
+  document.getElementById('modal-title').textContent='Preview — '+(meta.title||'Untitled Lesson');
+  document.getElementById('modal').style.display='flex';
+}
+function closeModal(){document.getElementById('modal').style.display='none';}
+
+async function exportSCORM(){
+  updateMeta();
+  if(typeof JSZip==='undefined'){alert('JSZip not loaded yet — check your internet connection and try again.');return;}
+  const lessonTitle=meta.title||'Untitled Lesson';
+  const safeTitle=lessonTitle.replace(/\s+/g,'-').replace(/[^a-zA-Z0-9\-_]/g,'').toLowerCase();
+  const manifest=`<?xml version="1.0" encoding="UTF-8"?>
+<manifest identifier="com.lesson.${safeTitle}" version="1.0"
+  xmlns="http://www.imsproject.org/xsd/imscp_rootv1p1p2"
+  xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_rootv1p2"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.imsproject.org/xsd/imscp_rootv1p1p2 imscp_rootv1p1p2.xsd
+                      http://www.adlnet.org/xsd/adlcp_rootv1p2 adlcp_rootv1p2.xsd">
+  <metadata><schema>ADL SCORM</schema><schemaversion>1.2</schemaversion></metadata>
+  <organizations default="org_${safeTitle}">
+    <organization identifier="org_${safeTitle}">
+      <title>${lessonTitle.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</title>
+      <item identifier="item_1" identifierref="resource_1">
+        <title>${lessonTitle.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</title>
+      </item>
+    </organization>
+  </organizations>
+  <resources>
+    <resource identifier="resource_1" type="webcontent" adlcp:scormtype="sco" href="index.html">
+      <file href="index.html"/>
+    </resource>
+  </resources>
+</manifest>`;
+  const zip=new JSZip();
+  zip.file('imsmanifest.xml',manifest);
+  zip.file('index.html',buildOutputHTML());
+  const btn=document.querySelector('.tb-btn.success');
+  const orig=btn.textContent;btn.textContent='Building…';btn.disabled=true;
+  try{
+    const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=safeTitle+'-scorm.zip';a.click();
+    btn.textContent='Exported!';btn.style.background='#059669';
+    setTimeout(()=>{btn.textContent=orig;btn.style.background='';btn.disabled=false;},2000);
+  }catch(err){alert('Export failed: '+err.message);btn.textContent=orig;btn.disabled=false;}
+}
+
+// ══════════════════════════════════════════════
+//  OUTPUT HTML
+// ══════════════════════════════════════════════
+function buildOutputHTML(){
+  const t=THEMES[activeTheme];
+  const lightBg=themeLight(activeTheme);
+  const titleSafe=escHtml(meta.title||'Untitled Lesson');
+  const courseSafe=escHtml(meta.course||'');
+  const chapterSafe=escHtml(meta.chapter||'');
+  const timeSafe=escHtml(meta.time||'');
+  const bannerColor=meta.bannerColor||t.dark;
+  const pattern=meta.bannerPattern||'none';
+  const patterns={
+    none:'',
+    lines:`<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><line x1='0' y1='40' x2='40' y2='0' stroke='rgba(255,255,255,0.06)' stroke-width='1'/></svg>`,
+    grid:`<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><path d='M 40 0 L 0 0 0 40' fill='none' stroke='rgba(255,255,255,0.06)' stroke-width='1'/></svg>`,
+    dots:`<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><circle cx='2' cy='2' r='1.5' fill='rgba(255,255,255,0.1)'/></svg>`,
+  };
+  const patternStyle=pattern!=='none'?`background-image:url("data:image/svg+xml,${encodeURIComponent(patterns[pattern]||'')}");`:'';
+
+  // Build sticky notes HTML for output
+  const stickiesHTML=stickies.map(s=>{
+    const col=STICKY_COLORS[s.colorIdx]||STICKY_COLORS[0];
+    return `<div class="prof-note" style="position:absolute;left:${s.x}px;top:${s.y}px;z-index:50;max-width:240px;min-width:180px;">
+      <div style="background:${col.bg};border-top:4px solid ${col.border};color:${col.text};padding:14px 16px;border-radius:3px;box-shadow:3px 3px 10px rgba(0,0,0,.18),0 1px 2px rgba(0,0,0,.1);font-family:'Open Sans',sans-serif;font-size:13px;line-height:1.65;">
+        <div style="font-size:10px;font-weight:700;opacity:.55;margin-bottom:6px;letter-spacing:.05em;">Professor Note</div>
+        <div style="white-space:pre-wrap">${escHtml(s.text)}</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>${titleSafe}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,600;0,700;1,400&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Open Sans','Segoe UI',system-ui,sans-serif;background:#FAFAF8;color:#1E293B;line-height:1.7;}
+#reading-bar{position:fixed;top:0;left:0;height:3px;width:0%;background:${t.brand};z-index:9999;transition:width .1s linear;}
+.lesson-wrap{max-width:800px;margin:0 auto;padding:0 20px 100px;display:flex;flex-direction:column;gap:0;position:relative;}
+
+/* HERO */
+.lesson-hero{background-color:${bannerColor};${patternStyle}padding:56px 52px 48px;color:#fff;margin-bottom:48px;border-radius:0 0 16px 16px;position:relative;overflow:hidden;}
+.lesson-hero::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:${t.brand};opacity:.6;}
+.hero-chapter{font-size:12px;font-weight:600;opacity:.65;letter-spacing:.04em;margin-bottom:8px;}
+.hero-course{font-size:13px;font-weight:600;opacity:.7;margin-bottom:8px;}
+.hero-title{font-size:clamp(24px,4vw,36px);font-weight:700;line-height:1.2;margin-bottom:20px;letter-spacing:-.3px;}
+.hero-meta{border-top:1px solid rgba(255,255,255,.2);padding-top:14px;}
+.hero-time{font-size:13px;opacity:.75;font-weight:600;}
+
+/* BLOCK LAYOUT — open page feel, left rule only */
+.lb-wrap{margin-bottom:32px;position:relative;padding-left:16px;}
+.lb-wrap::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:2px;background:${t.brand};opacity:.2;border-radius:1px;}
+.lb-wrap--no-rule::before{display:none;}
+
+/* TEXT — clean page, no card */
+.lb-text{padding:4px 0;}
+.lb-text .block-heading{font-size:20px;font-weight:700;color:${t.brand};margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #E8E4DC;}
+.lb-text-body{font-size:15px;line-height:1.9;color:#2D3748;}
+.lb-text-body h1{font-size:26px;font-weight:700;line-height:1.25;margin-bottom:14px;color:${t.dark};}
+.lb-text-body h2{font-size:21px;font-weight:700;line-height:1.3;margin-bottom:12px;color:${t.dark};}
+.lb-text-body h3{font-size:17px;font-weight:700;line-height:1.4;margin-bottom:10px;color:#2D3748;}
+.lb-text-body p{margin-bottom:14px;}
+.lb-text-body ul,.lb-text-body ol{padding-left:26px;margin-bottom:14px;}
+.lb-text-body li{margin-bottom:6px;}
+.lb-text-body a{color:${t.brand};text-decoration:underline;}
+.lb-text-body strong{font-weight:700;}
+.lb-text-body em{font-style:italic;}
+.lb-text-body u{text-decoration:underline;}
+.lb-text-intro .lb-text-body{font-size:17px;color:#374151;padding:16px 20px;border-left:3px solid ${t.brand};background:${lightBg};border-radius:0 6px 6px 0;}
+.lb-text-highlight .lb-text-body{background:${lightBg};padding:16px 20px;border-radius:6px;}
+
+/* IMAGE */
+.lb-image{padding:4px 0;}
+.lb-image img{max-width:100%;border-radius:6px;display:block;box-shadow:0 2px 8px rgba(0,0,0,.1);}
+.lb-image figcaption{margin-top:8px;font-size:13px;color:#94A3B8;font-style:italic;text-align:center;}
+
+/* VIDEO */
+.lb-video{padding:4px 0;}
+.video-wrap{position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:8px;background:#000;box-shadow:0 2px 12px rgba(0,0,0,.15);}
+.video-wrap iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:none;}
+.video-label{font-size:12px;font-weight:700;color:#64748B;margin-bottom:10px;letter-spacing:.03em;}
+/* Visually hidden but readable by screen readers */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+
+/* QUIZ */
+.lb-quiz{background:#fff;border:1px solid #E8E4DC;border-radius:8px;padding:28px 32px;}
+.quiz-kicker{font-size:12px;font-weight:700;color:${t.brand};letter-spacing:.06em;margin-bottom:10px;}
+.lb-quiz h3{font-size:17px;font-weight:700;margin-bottom:20px;line-height:1.5;color:#1E293B;}
+.quiz-options{display:flex;flex-direction:column;gap:10px;}
+.quiz-opt{display:flex;align-items:center;gap:14px;padding:14px 18px;border:1px solid #E8E4DC;border-radius:6px;cursor:pointer;font-size:15px;background:#FAFAF8;transition:all .18s;user-select:none;}
+.quiz-opt:hover{border-color:${t.brand};background:${lightBg};transform:translateY(-1px);box-shadow:0 3px 8px rgba(0,0,0,.07);}
+.quiz-opt.selected{border-color:${t.brand};background:${lightBg};border-width:2px;}
+.quiz-opt.correct{border-color:#059669;background:#ECFDF5;border-width:2px;}
+.quiz-opt.wrong{border-color:#DC2626;background:#FEF2F2;border-width:2px;}
+.quiz-opt .marker{width:22px;height:22px;border-radius:50%;border:2px solid #CBD5E1;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;transition:.18s;}
+.quiz-opt.selected .marker{border-color:${t.brand};background:${t.brand};color:#fff;}
+.quiz-opt.correct .marker{border-color:#059669;background:#059669;color:#fff;}
+.quiz-opt.wrong .marker{border-color:#DC2626;background:#DC2626;color:#fff;}
+.quiz-actions{margin-top:18px;display:flex;gap:10px;}
+.quiz-btn{padding:10px 22px;border:none;border-radius:6px;font-size:14px;font-weight:700;cursor:pointer;transition:.15s;font-family:'Open Sans',sans-serif;}
+.quiz-btn.submit{background:${t.brand};color:#fff;}.quiz-btn.submit:hover{background:${t.dark};}
+.quiz-btn.reset{background:#F1F5F9;border:1px solid #E2E8F0;color:#64748B;}
+.quiz-feedback{margin-top:12px;padding:12px 16px;border-radius:6px;font-size:14px;font-weight:600;display:none;line-height:1.6;}
+.quiz-feedback.show{display:block;}
+.quiz-feedback.correct{background:#ECFDF5;color:#065F46;border-left:3px solid #059669;}
+.quiz-feedback.incorrect{background:#FEF2F2;color:#991B1B;border-left:3px solid #DC2626;}
+.quiz-explanation{margin-top:10px;padding:12px 16px;background:#F8FAFC;border-radius:6px;font-size:13px;color:#374151;border:1px solid #E2E8F0;display:none;}
+.quiz-explanation.show{display:block;}
+.quiz-explanation strong{color:${t.brand};}
+
+/* ACCORDION */
+.lb-accordion{padding:4px 0;}
+.acc-intro{font-size:14px;color:#64748B;margin-bottom:16px;font-style:italic;}
+.acc-item{border-bottom:1px solid #E8E4DC;overflow:hidden;margin-bottom:0;}
+.acc-header{display:flex;align-items:center;justify-content:space-between;padding:14px 4px;cursor:pointer;font-size:15px;font-weight:700;color:${t.dark};background:transparent;transition:.18s;user-select:none;}
+.acc-header:hover{color:${t.brand};}
+.acc-header.open{color:${t.brand};}
+.acc-header-left{display:flex;align-items:center;gap:10px;}
+.acc-check{width:18px;height:18px;border-radius:50%;border:2px solid currentColor;display:flex;align-items:center;justify-content:center;font-size:9px;flex-shrink:0;opacity:.4;transition:.2s;}
+.acc-header.visited .acc-check,.acc-header.open .acc-check{opacity:1;}
+.acc-arrow{font-size:11px;transition:transform .25s;opacity:.6;}
+.acc-header.open .acc-arrow{transform:rotate(180deg);}
+.acc-body{display:none;padding:4px 4px 18px 28px;font-size:15px;line-height:1.85;color:#2D3748;}
+.acc-body.open{display:block;}
+
+/* CALLOUT — single theme colour treatment, variant label only */
+.lb-callout{background:${lightBg};border-left:3px solid ${t.brand};padding:18px 22px;border-radius:0 6px 6px 0;}
+.callout-kicker{font-size:11px;font-weight:700;color:${t.brand};letter-spacing:.06em;margin-bottom:6px;}
+.callout-title{font-size:15px;font-weight:700;color:#1E293B;margin-bottom:6px;}
+.callout-body{font-size:14px;line-height:1.8;color:#374151;}
+
+/* STATUTE */
+.lb-statute{background:#FEFCF3;border:1px solid #D4C89A;border-left:5px solid #5C4A1E;border-radius:0 8px 8px 0;padding:28px 32px;position:relative;}
+.statute-badge{position:absolute;top:14px;right:16px;font-size:10px;font-weight:700;color:#8B7355;letter-spacing:.06em;opacity:.7;}
+.statute-section{font-size:12px;font-weight:700;color:#5C4A1E;margin-bottom:14px;padding-bottom:8px;border-bottom:1px solid #D4C89A;}
+.statute-text{font-family:'Lora',Georgia,serif;font-size:15px;line-height:2.05;color:#2C2008;user-select:none;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;}
+.statute-text p{margin-bottom:12px;}
+.statute-source{margin-top:18px;padding-top:12px;border-top:1px solid #D4C89A;font-size:13px;font-style:italic;color:#5C4020;}
+
+/* ANNOTATION */
+.lb-annotation{background:#FFFDE7;border-top:3px solid #D4A017;border-radius:8px;padding:22px 26px;}
+.annotation-kicker{font-size:11px;font-weight:700;color:#7C6A00;letter-spacing:.06em;margin-bottom:10px;}
+.annotation-prompt{font-size:15px;font-weight:600;color:#3D3000;margin-bottom:14px;line-height:1.6;}
+.annotation-textarea{width:100%;min-height:120px;padding:12px 14px;border:1px solid #D4C060;border-radius:6px;font-size:14px;line-height:1.75;font-family:'Open Sans',sans-serif;resize:vertical;background:#FFFFF0;color:#2C2008;outline:none;transition:.15s;}
+.annotation-textarea:focus{border-color:#B8860B;box-shadow:0 0 0 3px rgba(184,134,11,.12);}
+.annotation-actions{display:flex;gap:10px;margin-top:12px;align-items:center;flex-wrap:wrap;}
+.annotation-save-btn{padding:8px 18px;background:#7A5200;color:#fff;border:none;border-radius:6px;font-size:13px;font-weight:700;cursor:pointer;font-family:'Open Sans',sans-serif;transition:.15s;}
+.annotation-save-btn:hover{background:#5C3D00;}
+.annotation-copy-btn{padding:8px 18px;background:#fff;color:#5C4000;border:2px solid #B8860B;border-radius:6px;font-size:13px;font-weight:700;cursor:pointer;font-family:'Open Sans',sans-serif;transition:.15s;}
+.annotation-copy-btn:hover{background:#FFFDE7;}
+.annotation-note{font-size:11px;color:#5C4000;margin-left:auto;}
+.annotation-confirm{font-size:12px;color:#065F46;font-weight:700;display:none;}
+
+/* CASE LAW */
+.lb-caselaw{background:#FFFBF0;border:1px solid #D4B96A;border-left:5px solid #B8860B;border-radius:0 8px 8px 0;padding:22px 28px;}
+.caselaw-kicker{font-size:11px;font-weight:700;color:#8B6914;letter-spacing:.06em;margin-bottom:10px;}
+.caselaw-name{font-size:19px;font-weight:700;color:#2C1A00;margin-bottom:4px;line-height:1.3;}
+.caselaw-citation{font-size:14px;color:#8B6914;margin-bottom:12px;font-style:italic;}
+.caselaw-meta{display:flex;gap:16px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid #D4B96A;flex-wrap:wrap;}
+.caselaw-meta span{font-size:12px;color:#8B6914;font-weight:600;}
+.caselaw-section-title{font-size:12px;font-weight:700;color:#8B6914;margin-bottom:6px;margin-top:14px;}
+.caselaw-text{font-size:14px;line-height:1.8;color:#2C1A00;}
+.caselaw-ratio{background:#FFF8E1;border-radius:6px;padding:14px 16px;margin-top:14px;border:1px solid #D4B96A;}
+.caselaw-ratio .caselaw-section-title{margin-top:0;}
+.caselaw-relevance{margin-top:14px;padding:10px 14px;background:${lightBg};border-radius:6px;font-size:13px;color:${t.dark};border-left:3px solid ${t.brand};}
+
+/* DIVIDER */
+.lb-divider-wrap{margin:8px 0 32px;padding:0 4px;}
+.div-chapter-break{display:flex;align-items:center;gap:16px;padding:12px 0;}
+.div-chapter-break::before,.div-chapter-break::after{content:'';flex:1;}
+.div-line .div-chapter-break::before,.div-line .div-chapter-break::after{height:1px;background:#D1CAB8;}
+.div-thick .div-chapter-break::before,.div-thick .div-chapter-break::after{height:3px;background:#D1CAB8;}
+.div-dots .div-chapter-break::before,.div-dots .div-chapter-break::after{height:0;border-top:2px dotted #94A3B8;}
+.div-label-text{font-size:12px;font-weight:700;color:${t.brand};white-space:nowrap;padding:0 6px;letter-spacing:.04em;}
+
+/* PROGRESS */
+.lb-progress{padding:4px 0;}
+.prog-label{font-size:14px;font-weight:700;margin-bottom:8px;color:#374151;}
+.prog-bar-wrap{height:8px;background:#E8E4DC;border-radius:4px;overflow:hidden;}
+.prog-bar{height:8px;border-radius:4px;transition:width .6s ease;}
+.prog-pct{font-size:12px;color:#94A3B8;margin-top:6px;}
+
+/* SCORM STRIP — completion progress bar, no button */
+#scorm-strip{position:fixed;bottom:0;left:0;right:0;background:${t.dark};color:#fff;display:flex;align-items:center;gap:14px;padding:10px 24px;font-size:13px;font-weight:600;z-index:999;}
+#scorm-strip-label{font-size:12px;font-weight:700;opacity:.8;white-space:nowrap;}
+.sbar-wrap{flex:1;height:6px;background:rgba(255,255,255,.2);border-radius:3px;}
+.sbar{height:6px;background:rgba(255,255,255,.85);border-radius:3px;transition:width .5s;}
+#scorm-pct{font-size:13px;font-weight:700;white-space:nowrap;min-width:38px;text-align:right;}
+#scorm-done-msg{font-size:12px;color:rgba(255,255,255,.75);white-space:nowrap;display:none;}
+
+@media(max-width:600px){.lesson-wrap{padding:0 12px 100px}.lb-quiz{padding:20px 18px}.lesson-hero{padding:36px 24px 32px}}
+/* SKIP LINK — visually hidden until focused (WCAG 2.4.1) */
+.skip-link{position:absolute;top:-100px;left:16px;background:${t.brand};color:#fff;padding:10px 18px;border-radius:0 0 6px 6px;font-size:14px;font-weight:700;text-decoration:none;z-index:10000;transition:top .15s;}
+.skip-link:focus{top:0;}
+/* Focus indicators — visible for keyboard navigation (WCAG 2.4.7) */
+a:focus-visible,button:focus-visible,.quiz-opt:focus-visible,.acc-header:focus-visible{outline:3px solid ${t.brand};outline-offset:2px;}
+</style>
+</head>
+<body>
+<a href="#main-content" class="skip-link">Skip to main content</a>
+<div id="reading-bar" role="progressbar" aria-label="Reading progress" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+<header aria-label="Lesson header">
+  <div class="lesson-wrap" style="padding-bottom:0">
+    <div class="lesson-hero">
+      ${chapterSafe?`<div class="hero-chapter">${chapterSafe}</div>`:''}
+      ${courseSafe?`<div class="hero-course">${courseSafe}</div>`:''}
+      <h1 class="hero-title">${titleSafe}</h1>
+      <div class="hero-meta">${timeSafe?`<span class="hero-time">Estimated reading time: ${timeSafe}</span>`:''}</div>
+    </div>
+  </div>
+</header>
+<main id="main-content" aria-label="Lesson content">
+<div class="lesson-wrap">
+${blocks.map(b=>renderOutputBlock(b)).join('\n')}
+${stickiesHTML}
+</div>
+</main>
+<footer aria-label="Lesson progress">
+<div id="scorm-strip" role="region" aria-label="Lesson completion progress">
+  <span id="scorm-strip-label">Lesson Completion</span>
+  <div class="sbar-wrap"><div class="sbar" id="scorm-bar" style="width:0%" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" aria-label="Lesson completion progress"></div></div>
+  <span id="scorm-pct" aria-live="polite">0%</span>
+  <span id="scorm-done-msg" aria-live="polite">Lesson complete</span>
+</div>
+</footer>
+<script>
+// Track both completion conditions
+var scrolledToBottom=false;
+var totalQuiz=document.querySelectorAll('.lb-quiz').length;
+var scormFired=false;
+
+window.addEventListener('scroll',function(){
+  var el=document.documentElement;
+  var scrollPct=Math.round((el.scrollTop/(el.scrollHeight-el.clientHeight))*100)||0;
+  // Top reading bar
+  var bar=document.getElementById('reading-bar');
+  bar.style.width=Math.min(scrollPct,100)+'%';
+  bar.setAttribute('aria-valuenow',Math.min(scrollPct,100));
+  // Mark as scrolled to bottom when within 50px of end (handles rounding across browsers)
+  if(!scrolledToBottom && (el.scrollTop+el.clientHeight)>=(el.scrollHeight-50)){
+    scrolledToBottom=true;
+    checkCompletion();
+  }
+});
+
+// Accordion — keyboard + click (WCAG 2.1.1)
+document.querySelectorAll('.acc-header').forEach(function(h){
+  function toggleAcc(){
+    var body=this.nextElementSibling,open=body.classList.contains('open');
+    document.querySelectorAll('.acc-body').forEach(function(b){b.classList.remove('open');});
+    document.querySelectorAll('.acc-header').forEach(function(x){x.classList.remove('open');x.setAttribute('aria-expanded','false');});
+    if(!open){
+      body.classList.add('open');this.classList.add('open');this.classList.add('visited');
+      this.setAttribute('aria-expanded','true');
+      var chk=this.querySelector('.acc-check');if(chk)chk.textContent='✓';
+    }
+  }
+  h.addEventListener('click',toggleAcc);
+  h.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleAcc.call(this);}});
+});
+
+// Quiz — keyboard + click (WCAG 2.1.1)
+document.querySelectorAll('.lb-quiz').forEach(function(quiz){
+  var isMulti=quiz.dataset.type==='multi';
+  quiz.querySelectorAll('.quiz-opt').forEach(function(opt){
+    function selectOpt(){
+      if(quiz.dataset.submitted)return;
+      if(!isMulti){
+        quiz.querySelectorAll('.quiz-opt').forEach(function(o){
+          o.classList.remove('selected');
+          o.querySelector('.marker').textContent='';
+          o.setAttribute('aria-checked','false');
+        });
+      }
+      opt.classList.toggle('selected');
+      var sel=opt.classList.contains('selected');
+      opt.querySelector('.marker').textContent=sel?'✓':'';
+      opt.setAttribute('aria-checked',sel?'true':'false');
+    }
+    opt.addEventListener('click',selectOpt);
+    opt.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();selectOpt();}});
+  });
+  var sb=quiz.querySelector('.quiz-btn.submit');
+  if(sb)sb.addEventListener('click',function(){
+    if(quiz.dataset.submitted)return;
+    quiz.dataset.submitted='1';
+    var correct=JSON.parse(quiz.dataset.correct),selected=[];
+    quiz.querySelectorAll('.quiz-opt.selected').forEach(function(o){selected.push(o.dataset.oid);});
+    var ok=arrEq(selected.sort(),correct.sort());
+    quiz.querySelectorAll('.quiz-opt').forEach(function(o){
+      if(correct.indexOf(o.dataset.oid)>-1)o.classList.add('correct');
+      else if(o.classList.contains('selected'))o.classList.add('wrong');
+    });
+    var fb=quiz.querySelector('.quiz-feedback');
+    fb.textContent=ok?quiz.dataset.fbCorrect:quiz.dataset.fbIncorrect;
+    fb.className='quiz-feedback show '+(ok?'correct':'incorrect');
+    var expl=quiz.querySelector('.quiz-explanation');
+    if(expl&&expl.dataset.has==='1')expl.classList.add('show');
+    updateProgress();
+  });
+  var rb=quiz.querySelector('.quiz-btn.reset');
+  if(rb)rb.addEventListener('click',function(){
+    delete quiz.dataset.submitted;
+    quiz.querySelectorAll('.quiz-opt').forEach(function(o){o.classList.remove('selected','correct','wrong');o.querySelector('.marker').textContent='';});
+    quiz.querySelector('.quiz-feedback').className='quiz-feedback';
+    var expl=quiz.querySelector('.quiz-explanation');if(expl)expl.classList.remove('show');
+  });
+});
+
+function arrEq(a,b){return a.length===b.length&&a.every(function(v,i){return v===b[i];});}
+
+document.querySelectorAll('.lb-annotation').forEach(function(ann){
+  var key='reflection_'+ann.dataset.id;
+  var ta=ann.querySelector('.annotation-textarea');
+  var saved=localStorage.getItem(key);
+  if(saved&&ta)ta.value=saved;
+  var saveBtn=ann.querySelector('.annotation-save-btn');
+  var copyBtn=ann.querySelector('.annotation-copy-btn');
+  var confirm=ann.querySelector('.annotation-confirm');
+  if(saveBtn&&ta){saveBtn.addEventListener('click',function(){localStorage.setItem(key,ta.value);if(confirm){confirm.style.display='inline';setTimeout(function(){confirm.style.display='none';},2000);}});}
+  if(copyBtn&&ta){copyBtn.addEventListener('click',function(){navigator.clipboard.writeText(ta.value).then(function(){copyBtn.textContent='Copied!';setTimeout(function(){copyBtn.textContent='Copy My Notes';},2000);});});}
+});
+
+// Update bottom completion bar based on quiz progress
+function updateProgress(){
+  var done=document.querySelectorAll('.lb-quiz[data-submitted]').length;
+  var pct=totalQuiz>0?Math.round((done/totalQuiz)*100):100;
+  var bar=document.getElementById('scorm-bar');
+  bar.style.width=pct+'%';
+  bar.setAttribute('aria-valuenow',pct);
+  document.getElementById('scorm-pct').textContent=pct+'%';
+  // Check if all quizzes are done
+  if(pct>=100) checkCompletion();
+}
+
+// Fire SCORM completion when BOTH conditions met:
+// (a) scrolled to bottom  AND  (b) all quizzes answered (or no quizzes exist)
+function checkCompletion(){
+  if(scormFired) return;
+  var quizzesDone=totalQuiz===0||document.querySelectorAll('.lb-quiz[data-submitted]').length>=totalQuiz;
+  if(scrolledToBottom && quizzesDone){
+    scormFired=true;
+    completeSCORM();
+  }
+}
+
+function completeSCORM(){
+  try{
+    var A=window.API||window.parent.API||window.top.API;
+    if(A){A.LMSInitialize('');A.LMSSetValue('cmi.core.lesson_status','completed');A.LMSSetValue('cmi.core.score.raw','100');A.LMSFinish('');}
+    var B=window.API_1484_11||window.parent.API_1484_11||window.top.API_1484_11;
+    if(B){B.Initialize('');B.SetValue('cmi.completion_status','completed');B.SetValue('cmi.success_status','passed');B.SetValue('cmi.score.raw','100');B.Commit('');B.Terminate('');}
+  }catch(e){}
+  // Update UI to show 100% complete
+  document.getElementById('scorm-bar').style.width='100%';
+  document.getElementById('scorm-bar').setAttribute('aria-valuenow','100');
+  document.getElementById('scorm-pct').style.display='none';
+  document.getElementById('scorm-done-msg').style.display='inline';
+  document.getElementById('scorm-strip').style.background='#065F46';
+}
+
+updateProgress();
+<\/script>
+</body>
+</html>`;
+}
+
+function renderOutputBlock(b){
+  const d=b.data;
+  const CALLOUT_LABELS={info:'Key Point',warn:'Important',success:'Summary',danger:'Warning',definition:'Definition',caselaw:'Note'};
+  switch(b.type){
+    case 'text':{
+      const cls=d.textStyle==='intro'?'lb-text-intro':d.textStyle==='highlight'?'lb-text-highlight':'';
+      return `<div class="lb-wrap"><div class="lb-text ${cls}">${d.heading?`<div class="block-heading">${escHtml(d.heading)}</div>`:''}<div class="lb-text-body" style="font-size:${d.fontSize||15}px">${d.body}</div></div></div>`;
+    }
+    case 'image':{
+      if(!d.src)return '';
+      return `<div class="lb-wrap"><div class="lb-image"><figure style="text-align:${d.align}"><img src="${escAttr(d.src)}" alt="${escAttr(d.alt)}" style="max-width:${d.maxWidth}%">${d.caption?`<figcaption>${escHtml(d.caption)}</figcaption>`:''}</figure></div></div>`;
+    }
+    case 'video':{
+      if(!d.url)return '';
+      const vId=`video-label-${b.id}`;
+      const iframeTitle=escAttr(d.srTitle||d.title||'Video player');
+      const labelHTML=d.title
+        ? `<div id="${vId}" class="video-label">${escHtml(d.title)}</div>`
+        : `<span id="${vId}" class="sr-only">${iframeTitle}</span>`;
+      return `<div class="lb-wrap"><div class="lb-video">${labelHTML}<div class="video-wrap"><iframe src="${toEmbedURL(d.url)}" title="${iframeTitle}" aria-labelledby="${vId}" allowfullscreen allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture" loading="lazy"></iframe></div></div></div>`;
+    }
+    case 'kaltura':{
+      if(!d.embedCode)return '';
+      const kId=`kaltura-label-${b.id}`;
+      const kTitle=escAttr(d.srTitle||d.title||'Kaltura video player');
+      // Strip hardcoded width/height/style from the iframe so our responsive container controls sizing
+      // Also remove invalid type attribute, inject title and aria-labelledby for accessibility
+      let kEmbed=d.embedCode
+        .replace(/\s*style\s*=\s*["'][^"']*["']/gi,'')
+        .replace(/\s*width\s*=\s*["'][^"']*["']/gi,'')
+        .replace(/\s*height\s*=\s*["'][^"']*["']/gi,'')
+        .replace(/\s*type\s*=\s*["']text\/javascript["']/gi,'')
+        .replace(/\s*frameborder\s*=\s*["'][^"']*["']/gi,'')
+        .replace(/<iframe/i,`<iframe title="${kTitle}" aria-labelledby="${kId}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0"`);
+      const labelHTML=d.title
+        ? `<div id="${kId}" class="video-label">${escHtml(d.title)}</div>`
+        : `<span id="${kId}" class="sr-only">${kTitle}</span>`;
+      return `<div class="lb-wrap"><div class="lb-video">${labelHTML}<div class="video-wrap">${kEmbed}</div></div></div>`;
+    }
+    case 'quiz':{
+      const correctIds=d.options.filter(o=>o.correct).map(o=>o.id);
+      const ariaRole=d.questionType==='multi'?'checkbox':'radio';
+      const opts=d.options.map(o=>`<div class="quiz-opt" data-oid="${o.id}" tabindex="0" role="${ariaRole}" aria-checked="false"><span class="marker" aria-hidden="true"></span><span>${escHtml(o.text)}</span></div>`).join('');
+      return `<div class="lb-wrap"><div class="lb-quiz" role="group" aria-labelledby="quiz-q-${b.id}" data-type="${d.questionType}" data-correct='${JSON.stringify(correctIds)}' data-fb-correct="${escAttr(d.feedback_correct)}" data-fb-incorrect="${escAttr(d.feedback_incorrect)}">
+        <div class="quiz-kicker" aria-hidden="true">Knowledge Check</div>
+        <h3 id="quiz-q-${b.id}">${escHtml(d.question)}</h3>
+        <div class="quiz-options" role="${d.questionType==='multi'?'group':'radiogroup'}" aria-labelledby="quiz-q-${b.id}">${opts}</div>
+        <div class="quiz-actions"><button class="quiz-btn submit" aria-describedby="quiz-q-${b.id}">Check Answer</button><button class="quiz-btn reset">Try Again</button></div>
+        <div class="quiz-feedback" aria-live="polite" aria-atomic="true"></div>
+        ${d.explanation?`<div class="quiz-explanation" data-has="1"><strong>Why?</strong> ${escHtml(d.explanation)}</div>`:''}
+      </div></div>`;
+    }
+    case 'accordion':{
+      const items=d.items.map((item,i)=>`<div class="acc-item"><div class="acc-header" tabindex="0" role="button" aria-expanded="false" aria-controls="acc-body-${b.id}-${i}"><div class="acc-header-left"><span class="acc-check" aria-hidden="true"></span>${escHtml(item.title)}</div><span class="acc-arrow" aria-hidden="true">▼</span></div><div class="acc-body" id="acc-body-${b.id}-${i}">${item.body}</div></div>`).join('');
+      return `<div class="lb-wrap"><div class="lb-accordion" role="region" aria-label="Expandable sections">${d.intro?`<p class="acc-intro">${escHtml(d.intro)}</p>`:''}${items}</div></div>`;
+    }
+    case 'callout':{
+      const kicker=CALLOUT_LABELS[d.style]||'Key Point';
+      return `<div class="lb-wrap"><div class="lb-callout"><div class="callout-kicker">${kicker}</div><div class="callout-title">${escHtml(d.title)}</div><div class="callout-body">${d.body}</div></div></div>`;
+    }
+    case 'statute':
+      return `<div class="lb-wrap" style="padding-left:0"><div class="lb-statute"><span class="statute-badge">Primary Source</span>${d.sectionLabel?`<div class="statute-section">${escHtml(d.sectionLabel)}</div>`:''}<div class="statute-text">${d.body}</div>${d.source?`<div class="statute-source">${escHtml(d.source)}</div>`:''}</div></div>`;
+    case 'annotation':{
+      return `<div class="lb-wrap lb-wrap--no-rule" style="padding-left:0"><div class="lb-annotation" data-id="${b.id}">
+        <div class="annotation-kicker">Your Reflection</div>
+        <div class="annotation-prompt">${escHtml(d.prompt)}</div>
+        <textarea class="annotation-textarea" placeholder="${escAttr(d.placeholder||'Write your thoughts here…')}"></textarea>
+        <div class="annotation-actions">
+          <button class="annotation-save-btn">Save Note</button>
+          <button class="annotation-copy-btn">Copy My Notes</button>
+          <span class="annotation-confirm">Saved</span>
+          <span class="annotation-note">Notes saved on this device only</span>
+        </div>
+      </div></div>`;
+    }
+    case 'caselaw':
+      return `<div class="lb-wrap" style="padding-left:0"><div class="lb-caselaw">
+        <div class="caselaw-kicker">Case Law</div>
+        <div class="caselaw-name">${escHtml(d.caseName||'Case Name')}</div>
+        ${d.citation?`<div class="caselaw-citation">${escHtml(d.citation)}</div>`:''}
+        ${(d.court||d.year)?`<div class="caselaw-meta">${d.court?`<span>${escHtml(d.court)}</span>`:''}${d.year?`<span>${escHtml(d.year)}</span>`:''}</div>`:''}
+        ${d.facts?`<div class="caselaw-section-title">Key Facts</div><div class="caselaw-text">${escHtml(d.facts)}</div>`:''}
+        ${d.ratio?`<div class="caselaw-ratio"><div class="caselaw-section-title">Ratio Decidendi</div><div class="caselaw-text">${escHtml(d.ratio)}</div></div>`:''}
+        ${d.relevance?`<div class="caselaw-relevance"><strong>Relevance:</strong> ${escHtml(d.relevance)}</div>`:''}
+      </div></div>`;
+    case 'progress':
+      return `<div class="lb-wrap"><div class="lb-progress"><div class="prog-label">${escHtml(d.label)}</div><div class="prog-bar-wrap"><div class="prog-bar" style="width:${d.percent}%;background:${d.color}"></div></div><div class="prog-pct">${d.percent}% complete</div></div></div>`;
+    case 'divider':
+      return `<div class="lb-divider-wrap div-${d.style||'line'}"><div class="div-chapter-break">${d.label?`<span class="div-label-text">${escHtml(d.label)}</span>`:''}</div></div>`;
+    default:return '';
+  }
+}
+
+// ══════════════════════════════════════════════
+//  UTILITIES
+// ══════════════════════════════════════════════
+function escHtml(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function escAttr(s){return String(s||'').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function stripTags(s){return String(s||'').replace(/<[^>]*>/g,'');}
+function toEmbedURL(url){
+  if(!url)return '';
+  let m=url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]+)/);
+  if(m)return `https://www.youtube.com/embed/${m[1]}?rel=0`;
+  m=url.match(/vimeo\.com\/(\d+)/);
+  if(m)return `https://player.vimeo.com/video/${m[1]}`;
+  return url;
+}
+
+// ══════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════
+buildThemeGrid();
+renderCanvas();
+renderInspector();
+</script>
+</body>
+</html>
